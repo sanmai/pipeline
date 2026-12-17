@@ -971,16 +971,16 @@ class Standard implements IteratorAggregate, Countable
             return $this;
         }
 
-        if (0 === $length) {
-            // We're not consuming anything assuming total laziness.
-            $this->discard();
+        // Shortcut to array_slice() for actual arrays.
+        if (is_array($this->pipeline)) {
+            $this->pipeline = array_slice($this->pipeline, $offset, $length, true);
 
             return $this;
         }
 
-        // Shortcut to array_slice() for actual arrays.
-        if (is_array($this->pipeline)) {
-            $this->pipeline = array_slice($this->pipeline, $offset, $length, true);
+        if (0 === $length) {
+            // We're not consuming anything assuming total laziness.
+            $this->pipeline = [];
 
             return $this;
         }

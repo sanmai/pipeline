@@ -357,4 +357,33 @@ final class SliceTest extends TestCase
             0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181,
         ], $fibonacci->slice(0, 20)->toList());
     }
+
+    public static function provideZeroLengthPipelines(): iterable
+    {
+        yield 'array' => [static fn(): Standard => take([1, 2, 3])];
+        yield 'stream' => [static fn(): Standard => take([1, 2, 3])->stream()];
+    }
+
+    /**
+     * @param callable(): Standard<int, int> $factory
+     */
+    #[DataProvider('provideZeroLengthPipelines')]
+    public function testZeroLengthSliceStaysPrimed(callable $factory): void
+    {
+        $this->assertSame([], $factory()->slice(0, 0)->cast(fn(int $x) => $x * 2)->toList(), 'cast() after zero-length slice must return empty');
+        $this->assertSame([], $factory()->slice(0, 0)->cast(fn(?int $x = 99) => $x)->toList(), 'cast() with default arg must not seed after zero-length slice');
+        $this->assertSame([], $factory()->slice(0, 0)->map(fn(int $x) => $x * 2)->toList(), 'map() after zero-length slice must return empty');
+        $this->assertSame([], $factory()->slice(0, 0)->zip([4, 5])->toList(), 'zip() after zero-length slice must return empty');
+    }
+
+    public function testZeroLengthSliceIsLazy(): void
+    {
+        $pipeline = map(function () {
+            throw new RuntimeException('Generator must not be consumed for zero-length slice');
+            yield 1;
+        });
+
+        $this->assertSame([], $pipeline->slice(0, 0)->toList(), 'Zero-length slice must not consume upstream generator');
+        $this->assertSame([], $pipeline->toList(), 'Zero-length slice must leave an empty reusable array');
+    }
 }
