@@ -94,4 +94,23 @@ final class RunningCountTest extends TestCase
 
         $this->assertSame(34, $pipeline->count());
     }
+
+    public function testRunningCountUninitialized(): void
+    {
+        $pipeline = new Standard();
+
+        $this->assertSame($pipeline, $pipeline->runningCount($count), 'runningCount() must return the same pipeline instance');
+        $this->assertSame(0, $count, 'Uninitialized pipeline must initialize count to zero');
+        $this->assertSame([], $pipeline->toList(), 'Uninitialized pipeline must remain empty');
+    }
+
+    public function testRunningCountEmptyArray(): void
+    {
+        $count = 5;
+        $pipeline = take([]);
+
+        $this->assertSame($pipeline, $pipeline->runningCount($count), 'runningCount() must return the same pipeline instance');
+        $this->assertSame(5, $count, 'Empty pipeline must preserve an existing count');
+        $this->assertSame([], $pipeline->toList(), 'Empty pipeline must remain empty');
+    }
 }
