@@ -466,7 +466,7 @@ class Standard implements IteratorAggregate, Countable
 
         // We got an array, that's what we need. Moving along.
         if (isset($this->pipeline) && is_array($this->pipeline)) {
-            /** @psalm-suppress TooManyArguments */
+            /** @var callable(TValue): TCast $func This is a primed pipeline invariant. */
             $this->pipeline = array_map($func, $this->pipeline);
 
             return $this;
