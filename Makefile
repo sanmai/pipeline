@@ -102,8 +102,8 @@ phpunit: cs
 infection: phpunit
 	$(SILENT) $(PHP) $(INFECTION) $(INFECTION_ARGS)
 
-.PHONY: analyze
-analyze: phpstan psalm
+.PHONY: analyze sa
+sa analyze: phpstan psalm
 
 .PHONY: phpstan
 phpstan: cs .phpstan.src.neon .phpstan.neon

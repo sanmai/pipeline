@@ -20,13 +20,16 @@ declare(strict_types=1);
 
 namespace Tests\Pipeline;
 
+use ArgumentCountError;
 use Generator;
 
 use const M_PI;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+use function pi;
 use function Pipeline\map;
 
 use Pipeline\Standard;
@@ -72,13 +75,18 @@ final class CastTest extends TestCase
         })->toList());
     }
 
-    public function testCastSeedValue(): void
+    public static function provideSeedValueCallback(): iterable
+    {
+        yield [static fn() => M_PI];
+        yield [pi(...)];
+    }
+
+    #[DataProvider('provideSeedValueCallback')]
+    public function testCastSeedValue(callable $seed): void
     {
         $pipeline = new Standard();
 
-        $this->assertSame([M_PI], $pipeline->cast(function () {
-            return M_PI;
-        })->toList());
+        $this->assertSame([M_PI], $pipeline->cast($seed)->toList());
     }
 
     public function testCastUnpack(): void
@@ -109,5 +117,12 @@ final class CastTest extends TestCase
         })->cast(function (int $a) {
             return $a * 2;
         })->toAssoc());
+    }
+
+    public function testCastWithPrimedArrayAndStrictZeroArgumentCallback(): void
+    {
+        $this->expectException(ArgumentCountError::class);
+
+        take([1, 2])->cast(time(...))->toList();
     }
 }
