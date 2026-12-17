@@ -647,6 +647,37 @@ class Standard implements IteratorAggregate, Countable
     }
 
     /**
+     * Takes elements while the predicate returns true, stopping as soon as the predicate returns false.
+     *
+     * @param callable(TValue): bool $predicate A callback returning boolean value.
+     *
+     * @phpstan-self-out self<TKey, TValue>
+     * @return Standard<TKey, TValue>
+     */
+    public function takeWhile(callable $predicate): self
+    {
+        // No-op: an empty array or null.
+        if ($this->empty()) {
+            return $this;
+        }
+
+        $this->pipeline = self::takeWhileMatches($this->pipeline, $predicate);
+
+        return $this;
+    }
+
+    private static function takeWhileMatches(iterable $previous, callable $predicate): Generator
+    {
+        foreach ($previous as $key => $value) {
+            if (!$predicate($value)) {
+                return;
+            }
+
+            yield $key => $value;
+        }
+    }
+
+    /**
      * Reduces input values to a single value. Defaults to summation. This is a terminal operation.
      *
      * @template T

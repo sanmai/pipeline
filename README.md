@@ -137,6 +137,7 @@ All entry points always return an instance of the pipeline.
 | `filter()`  | Alias for `select()` with `strict: false` default. Removes all falsy values like `array_filter`. |  `array_filter`                |
 | `tap()`     | Performs side effects on each element without changing the values in the pipeline. |  |
 | `skipWhile()` | Skips elements while the predicate returns true, and keeps everything after the predicate return false just once. |  |
+| `takeWhile()` | Takes elements while the predicate returns true, stopping at the first element where it returns false. |  |
 | `slice()`  | Extracts a slice from the inputs. Keys are not discarded intentionally. Supports negative values for both arguments. |  `array_slice`                |
 | `peek()`  | Returns the first N items as a pipeline/iterable. Use `prepend()` to restore items if needed. | `array_splice` |
 | `fold()`  | Reduces input values to a single value. Defaults to summation. Requires an initial value. | `array_reduce`, `Aggregate`, `Sum` |
@@ -304,6 +305,16 @@ $pipeline->select(
     fn(MyItem $item) => $item->isGood(),
     onReject: fn($item, $key) => $this->logBad($key, $item),
 );
+```
+
+## `$pipeline->takeWhile()`
+
+Takes elements while the predicate returns true, stopping as soon as the predicate returns false. Stops consuming the upstream source immediately, making it safe for infinite generators.
+
+```php
+$pipeline = \Pipeline\take([1, 2, 3, 4, 1, 2])
+    ->takeWhile(fn(int $n) => $n < 4);
+// Yields: 1, 2, 3
 ```
 
 ## `$pipeline->slice()`
