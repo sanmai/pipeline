@@ -20,13 +20,16 @@ declare(strict_types=1);
 
 namespace Tests\Pipeline;
 
+use ArrayIterator;
 use Generator;
 
 use const M_PI;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+use function pi;
 use function Pipeline\map;
 
 use Pipeline\Standard;
@@ -109,5 +112,58 @@ final class CastTest extends TestCase
         })->cast(function (int $a) {
             return $a * 2;
         })->toAssoc());
+    }
+
+    public static function provideZeroArgCallbacks(): iterable
+    {
+        yield 'unprimed with userland closure' => [
+            new Standard(),
+            static fn() => M_PI,
+            [M_PI],
+        ];
+
+        yield 'unprimed with internal first-class callable' => [
+            new Standard(),
+            pi(...),
+            [M_PI],
+        ];
+
+        yield 'primed array with userland closure' => [
+            take([1, 2]),
+            static fn() => M_PI,
+            [M_PI, M_PI],
+        ];
+
+        yield 'primed iterator with userland closure' => [
+            take(new ArrayIterator([1, 2])),
+            static fn() => M_PI,
+            [M_PI, M_PI],
+        ];
+
+        yield 'primed array with internal first-class callable' => [
+            take([1, 2]),
+            pi(...),
+            [M_PI, M_PI],
+        ];
+
+        yield 'primed iterator with internal first-class callable' => [
+            take(new ArrayIterator([1, 2])),
+            pi(...),
+            [M_PI, M_PI],
+        ];
+    }
+
+    /**
+     * @param callable(): float $callback
+     * @param list<float> $expected
+     */
+    #[DataProvider('provideZeroArgCallbacks')]
+    public function testCastZeroArgCallback(Standard $pipeline, callable $callback, array $expected): void
+    {
+        $this->assertSame(
+            $expected,
+            $pipeline->cast($callback)->toList(),
+            '0-argument callback should produce expected values on cast()'
+        );
     }
 }
