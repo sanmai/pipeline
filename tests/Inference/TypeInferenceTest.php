@@ -26,6 +26,9 @@ use Iterator;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+
+use function Pipeline\fromArray;
+
 use Pipeline\Standard;
 
 use function Pipeline\take;
@@ -153,5 +156,32 @@ class TypeInferenceTest extends TestCase
         /** @var array<string, string> $result */
         $this->assertArrayHasKey('Foo', $result);
         $this->assertSame('Foo', $result['Foo']);
+    }
+
+    public function testFromArrayValuesFoldAndReservoirInference(): void
+    {
+        $expectString = static fn(string $s): string => $s;
+        $expectInt = static fn(int $i): int => $i;
+
+        $fromArray = fromArray(['a' => new Foo(1), 'b' => new Foo(2)]);
+        foreach ($fromArray as $key => $foo) {
+            $this->assertNotEmpty($expectString($key));
+            $this->assertNotEmpty($foo->bar());
+        }
+
+        $reindexed = fromArray(['a' => new Foo(1), 'b' => new Foo(2)])->values();
+        foreach ($reindexed as $index => $foo) {
+            $this->assertGreaterThanOrEqual(0, $expectInt($index));
+            $this->assertNotEmpty($foo->bar());
+        }
+
+        $sum = fromArray([new Foo(2), new Foo(3)])
+            ->fold(0, static fn(int $acc, Foo $foo): int => $acc + $foo->n);
+        $this->assertSame(5, $expectInt($sum));
+
+        $sample = fromArray([new Foo(1), new Foo(2)])
+            ->reservoir(1, static fn(Foo $foo): int => $foo->n);
+        $this->assertCount(1, $sample);
+        $this->assertNotEmpty($sample[0]->bar());
     }
 }

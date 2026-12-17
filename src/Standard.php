@@ -557,7 +557,7 @@ class Standard implements IteratorAggregate, Countable
     /**
      * Removes elements unless a callback returns true. Alias for select().
      *
-     * With no callback drops all null and false values (not unlike array_filter does by default).
+     * With no callback drops all falsy values (not unlike array_filter does by default).
      *
      * @see select()
      *
@@ -667,7 +667,7 @@ class Standard implements IteratorAggregate, Countable
      * @template T
      *
      * @param T $initial Initial value for the $carry.
-     * @param ?callable $func A reducer such as fn($carry, $item), must return updated $carry.
+     * @param null|callable(T, TValue): T $func A reducer such as fn($carry, $item), must return updated $carry.
      *
      * @return T
      */
@@ -1154,8 +1154,10 @@ class Standard implements IteratorAggregate, Countable
      *
      * @see https://en.wikipedia.org/wiki/Reservoir_sampling
      *
-     * @param int       $size       The desired sample size.
-     * @param ?callable $weightFunc The optional weighting function.
+     * @param int                                $size       The desired sample size.
+     * @param null|callable(TValue): (int|float) $weightFunc The optional weighting function.
+     *
+     * @return list<TValue>
      */
     public function reservoir(int $size, ?callable $weightFunc = null): array
     {
@@ -1177,7 +1179,10 @@ class Standard implements IteratorAggregate, Countable
             self::reservoirRandom($this->pipeline, $size) :
             self::reservoirWeighted($this->pipeline, $size, $weightFunc);
 
-        return iterator_to_array($result, true);
+        /** @var list<TValue> $sample */
+        $sample = iterator_to_array($result, true);
+
+        return $sample;
     }
 
     private static function drainValues(Generator $input): Generator
@@ -1394,8 +1399,8 @@ class Standard implements IteratorAggregate, Countable
     /**
      * Extracts only the values from the pipeline, discarding keys.
      *
-     * @phpstan-self-out self<TKey, TValue>
-     * @return Standard<TKey, TValue>
+     * @phpstan-self-out self<int, TValue>
+     * @return Standard<int, TValue>
      */
     public function values()
     {

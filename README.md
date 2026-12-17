@@ -125,7 +125,7 @@ All entry points always return an instance of the pipeline.
 | `cast()`    | Takes a callback that for each input value expected to return another single value. Unlike `map()`, it assumes no special treatment for generators. Provided no callback does nothing. | `array_map`, `Select`                  |
 | `append()` | Appends the contents of an iterable to the end of the pipeline. | `array_merge` |
 | `push()` | Appends the arguments to the end of the pipeline. | `array_push` |
-| `prepend()` | Appends the contents of an iterable to the end of the pipeline. | `array_merge` |
+| `prepend()` | Prepends the contents of an iterable to the beginning of the pipeline. | `array_merge` |
 | `unshift()` | Prepends the pipeline with a list of values. | `array_unshift` |
 | `zip()`  | Takes a number of iterables, transposing them together with the current sequence, if any.  | `array_map(null, ...$array)`, Python's `zip()`, transposition |
 | `reservoir()` | Reservoir sampling with an optional weighting function. |  |

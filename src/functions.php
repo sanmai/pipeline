@@ -58,9 +58,10 @@ function take(?iterable $input = null, iterable ...$inputs): Standard
 }
 
 /**
- * @template T
- * @param array<T> $input
- * @return Standard<array-key, T>
+ * @template TKey of array-key
+ * @template TValue
+ * @param array<TKey, TValue> $input
+ * @return Standard<TKey, TValue>
  */
 function fromArray(array $input): Standard
 {
