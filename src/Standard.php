@@ -386,6 +386,50 @@ class Standard implements IteratorAggregate, Countable
     }
 
     /**
+     * Yields overlapping sliding windows of the given size as lists. Produces nothing when the sequence has fewer than size elements.
+     *
+     * @param int $size The number of elements in each window. Non-positive sizes produce an empty pipeline.
+     *
+     * @phpstan-self-out self<int, list<TValue>>
+     * @return Standard<int, list<TValue>>
+     */
+    public function window(int $size): self
+    {
+        if ($this->empty()) {
+            return $this;
+        }
+
+        if ($size < 1) {
+            $this->pipeline = [];
+
+            return $this;
+        }
+
+        $this->pipeline = self::toWindows($this->pipeline, $size);
+
+        return $this;
+    }
+
+    /**
+     * @psalm-param positive-int $size
+     */
+    private static function toWindows(iterable $input, int $size): Generator
+    {
+        $buffer = [];
+
+        foreach ($input as $value) {
+            $buffer[] = $value;
+
+            if (count($buffer) < $size) {
+                continue;
+            }
+
+            yield $buffer;
+            array_shift($buffer);
+        }
+    }
+
+    /**
      * Takes a callback that for each input value may return one or yield many. Also takes an initial generator, where it must not require any arguments.
      *
      * With no callback is a no-op (can safely take a null).

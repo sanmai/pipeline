@@ -183,5 +183,11 @@ class TypeInferenceTest extends TestCase
             ->reservoir(1, static fn(Foo $foo): int => $foo->n);
         $this->assertCount(1, $sample);
         $this->assertNotEmpty($sample[0]->bar());
+
+        $windows = fromArray(['a' => new Foo(1), 'b' => new Foo(2), 'c' => new Foo(3)])->window(2);
+        foreach ($windows as $index => $pair) {
+            $this->assertGreaterThanOrEqual(0, $expectInt($index));
+            $this->assertNotEmpty($pair[0]->bar());
+        }
     }
 }

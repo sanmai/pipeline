@@ -133,6 +133,7 @@ All entry points always return an instance of the pipeline.
 | `unpack()`  | Unpacks arrays into arguments for a callback. Flattens inputs if no callback provided. |             |
 | `chunk()` | Chunks the pipeline into arrays of specified length. | `array_chunk` |
 | `chunkBy()` | Chunks the pipeline into arrays with variable sizes. Size 0 produces empty arrays. | |
+| `window()` | Yields overlapping sliding windows of a fixed size as lists. | `sliding_window` |
 | `select()`  | Selects elements for which the callback returns true. By default only removes `null` and `false`. Optional `onReject` for side effects.  |  `array_filter`, `filter`, `Where`                |
 | `filter()`  | Alias for `select()` with `strict: false` default. Removes all falsy values like `array_filter`. |  `array_filter`                |
 | `tap()`     | Performs side effects on each element without changing the values in the pipeline. |  |
@@ -307,6 +308,18 @@ $pipeline->select(
     fn(MyItem $item) => $item->isGood(),
     onReject: fn($item, $key) => $this->logBad($key, $item),
 );
+```
+
+## `$pipeline->window()`
+
+Yields overlapping sliding windows of a fixed size as lists. Composes cleanly with `unpack()` for pairwise deltas, moving averages, and adjacent-item comparisons. Produces nothing if the sequence has fewer than `size` elements.
+
+```php
+$deltas = \Pipeline\take([10, 13, 19, 20])
+    ->window(2)
+    ->unpack(fn(int $prev, int $curr) => $curr - $prev)
+    ->toList();
+// [3, 6, 1]
 ```
 
 ## `$pipeline->takeWhile()`
