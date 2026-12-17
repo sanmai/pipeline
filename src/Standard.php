@@ -290,7 +290,7 @@ class Standard implements IteratorAggregate, Countable
     /**
      * Chunks the pipeline into arrays with length elements. The last chunk may contain less than length elements.
      *
-     * @param int<1, max> $length The size of each chunk.
+     * @param int $length The size of each chunk. Non-positive lengths produce an empty pipeline.
      * @param bool $preserve_keys When set to true keys will be preserved. Default is false which will reindex the chunk numerically.
      *
      * @phpstan-self-out self<array-key, array<TKey, TValue>>
@@ -300,6 +300,12 @@ class Standard implements IteratorAggregate, Countable
     {
         // No-op: an empty array or null.
         if ($this->empty()) {
+            return $this;
+        }
+
+        if ($length < 1) {
+            $this->pipeline = [];
+
             return $this;
         }
 

@@ -99,4 +99,22 @@ final class ChunkTest extends TestCase
 
         $this->assertSame([], $pipeline->toList());
     }
+
+    public static function provideNonPositiveLengths(): iterable
+    {
+        return take([0, -1, -5])->map(static function (int $length) {
+            foreach (self::wrapArray([1, 2, 3]) as $label => $input) {
+                yield "{$label} length {$length}" => [$length, $input];
+            }
+        });
+    }
+
+    #[DataProvider('provideNonPositiveLengths')]
+    public function testChunkNonPositiveLength(int $length, iterable $input): void
+    {
+        $pipeline = take($input)->chunk($length);
+
+        $this->assertSame([], $pipeline->toList(), 'Non-positive chunk length must yield an empty pipeline');
+        $this->assertSame([], $pipeline->cast(fn($x) => $x)->toList(), 'Pipeline must stay primed after non-positive chunk length');
+    }
 }
