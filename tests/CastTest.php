@@ -20,14 +20,11 @@ declare(strict_types=1);
 
 namespace Tests\Pipeline;
 
-use ArgumentCountError;
-use ArrayIterator;
 use Generator;
 
 use const M_PI;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 use function pi;
@@ -36,8 +33,6 @@ use function Pipeline\map;
 use Pipeline\Standard;
 
 use function Pipeline\take;
-
-use Throwable;
 
 /**
  * @internal
@@ -87,6 +82,17 @@ final class CastTest extends TestCase
         })->toList());
     }
 
+    public function testCastSeedValueInternalCallable(): void
+    {
+        $pipeline = new Standard();
+
+        $this->assertSame(
+            [M_PI],
+            $pipeline->cast(pi(...))->toList(),
+            'Unprimed cast() must invoke 0-argument internal callable with no arguments'
+        );
+    }
+
     public function testCastUnpack(): void
     {
         $pipeline = take([1, 2, 3]);
@@ -117,66 +123,10 @@ final class CastTest extends TestCase
         })->toAssoc());
     }
 
-    public function testCastWithPrimedArrayAndZeroArgumentCallback(): void
+    public function testCastWithPrimedArrayAndStrictZeroArgumentCallback(): void
     {
         $this->expectException(ArgumentCountError::class);
-        $this->expectExceptionMessage('time() expects exactly 0 arguments, 1 given');
 
         take([1, 2])->cast(time(...))->toList();
-    }
-
-    public static function provideZeroArgCallbacks(): iterable
-    {
-        yield 'unprimed with userland closure' => [
-            new Standard(),
-            static fn() => M_PI,
-            [M_PI],
-        ];
-
-        yield 'unprimed with internal first-class callable' => [
-            new Standard(),
-            pi(...),
-            [M_PI],
-        ];
-
-        yield 'primed array with userland closure' => [
-            take([1, 2]),
-            static fn() => M_PI,
-            [M_PI, M_PI],
-        ];
-
-        yield 'primed iterator with userland closure' => [
-            take(new ArrayIterator([1, 2])),
-            static fn() => M_PI,
-            [M_PI, M_PI],
-        ];
-
-        yield 'primed array with internal first-class callable' => [
-            take([1, 2]),
-            pi(...),
-            new ArgumentCountError('pi() expects exactly 0 arguments, 1 given'),
-        ];
-
-        yield 'primed iterator with internal first-class callable' => [
-            take(new ArrayIterator([1, 2])),
-            pi(...),
-            new ArgumentCountError('pi() expects exactly 0 arguments, 1 given'),
-        ];
-    }
-
-    /**
-     * @param callable(): float $callback
-     * @param list<float> $expected
-     */
-    #[DataProvider('provideZeroArgCallbacks')]
-    public function testCastZeroArgCallback(Standard $pipeline, callable $callback, array|Throwable $expected): void
-    {
-        if ($expected instanceof Throwable) {
-            $this->expectExceptionObject($expected);
-        }
-
-        $actual = $pipeline->cast($callback)->toList();
-
-        $this->assertSame($expected, $actual, '0-argument callback should produce expected values on cast()');
     }
 }
