@@ -1124,7 +1124,7 @@ class Standard implements IteratorAggregate, Countable
             return [$item];
         });
 
-        foreach (self::toIterators(...$inputs) as $iterator) {
+        foreach (array_map(self::makeNonRewindable(...), $inputs) as $iterator) {
             // MultipleIterator won't work here because it'll stop at first invalid iterator.
             $this->cast(static function (array $current) use ($iterator) {
                 if (!$iterator->valid()) {
@@ -1141,27 +1141,6 @@ class Standard implements IteratorAggregate, Countable
         }
 
         return $this;
-    }
-
-    /**
-     * @return Iterator[]
-     */
-    private static function toIterators(iterable ...$inputs): array
-    {
-        return array_map(static function (iterable $input): Iterator {
-            while ($input instanceof IteratorAggregate) {
-                $input = $input->getIterator();
-            }
-
-            if ($input instanceof Iterator) {
-                return $input;
-            }
-
-            // IteratorAggregate and Iterator are out of picture, which leaves... an array.
-
-            /** @var array $input */
-            return new ArrayIterator($input);
-        }, $inputs);
     }
 
     /**
