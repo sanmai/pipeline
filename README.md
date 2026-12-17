@@ -151,6 +151,8 @@ All entry points always return an instance of the pipeline.
 | `count()`     | Counts values. Eagerly executed.| `array_count` |
 | `first()`   | Returns the first element. | `array_first` |
 | `last()`    | Returns the last element. | `array_last` |
+| `any()`     | Checks whether at least one element satisfies the predicate. Short-circuits on first match. | `array_any` |
+| `all()`     | Checks whether every element satisfies the predicate. Short-circuits on first non-match. | `array_all` |
 | `each()`     | Eagerly iterates over the sequence. | `foreach`, `array_walk` |
 | `stream()` | Ensures subsequent operations use lazy, non-array paths | |
 | `runningCount()` | Counts seen values using a reference argument. | |
@@ -340,6 +342,26 @@ $total = $pipeline->reduce(function ($curry, $item) {
 ```
 
 The pipeline has a default callback that sums all values.
+
+## `$pipeline->any()`
+
+Checks whether at least one element satisfies the predicate, short-circuiting as soon as a match is found. Without a callback, checks whether any element is truthy (or neither `null` nor `false` with `strict: true`). Returns `false` for an empty pipeline.
+
+```php
+$hasNegative = \Pipeline\take([1, 2, -3, 4])
+    ->any(fn(int $n) => $n < 0);
+// true
+```
+
+## `$pipeline->all()`
+
+Checks whether every element satisfies the predicate, short-circuiting as soon as an element fails. Without a callback, checks whether every element is truthy (or neither `null` nor `false` with `strict: true`). Returns `true` for an empty pipeline.
+
+```php
+$allPositive = \Pipeline\take([1, 2, 3])
+    ->all(fn(int $n) => $n > 0);
+// true
+```
 
 ## `$pipeline->collect()`
 

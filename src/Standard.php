@@ -1392,6 +1392,56 @@ class Standard implements IteratorAggregate, Countable
     }
 
     /**
+     * Checks whether at least one element satisfies the predicate. Short-circuits on the first match. This is a terminal operation.
+     *
+     * Without a callback, checks whether at least one element is truthy (or neither null nor false in strict mode).
+     *
+     * @param null|callable(TValue): bool $func   A callback returning a boolean value.
+     * @param bool                        $strict When true, treats any value other than `null` and `false` as matching.
+     */
+    public function any(?callable $func = null, bool $strict = false): bool
+    {
+        if ($this->empty()) {
+            return false;
+        }
+
+        $predicate = self::resolvePredicate($func, $strict);
+
+        foreach ($this->pipeline as $value) {
+            if ($predicate($value)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Checks whether every element satisfies the predicate. Short-circuits on the first non-match. This is a terminal operation.
+     *
+     * Returns true for an empty pipeline. Without a callback, checks whether every element is truthy (or neither null nor false in strict mode).
+     *
+     * @param null|callable(TValue): bool $func   A callback returning a boolean value.
+     * @param bool                        $strict When true, treats any value other than `null` and `false` as matching.
+     */
+    public function all(?callable $func = null, bool $strict = false): bool
+    {
+        if ($this->empty()) {
+            return true;
+        }
+
+        $predicate = self::resolvePredicate($func, $strict);
+
+        foreach ($this->pipeline as $value) {
+            if (!$predicate($value)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Returns the first element in the pipeline. This is a terminal operation.
      *
      * @return null|TValue
