@@ -53,6 +53,26 @@ final class VarianceTest extends TestCase
         $this->assertSame(0, fromArray([])->finalVariance()->getCount());
     }
 
+    public function testRunningVarianceUninitialized(): void
+    {
+        $pipeline = new Standard();
+
+        $this->assertSame($pipeline, $pipeline->runningVariance($variance));
+        $this->assertSame(0, $variance->getCount());
+        $this->assertSame([], $pipeline->toList());
+    }
+
+    public function testRunningVarianceEmptyArray(): void
+    {
+        $variance = new RunningVariance();
+        $variance->observe(10.0);
+        $pipeline = fromArray([]);
+
+        $this->assertSame($pipeline, $pipeline->runningVariance($variance));
+        $this->assertSame(1, $variance->getCount());
+        $this->assertSame([], $pipeline->toList());
+    }
+
     public function testVarianceNANPassThrough(): void
     {
         $this->assertNan(fromArray([1.0, 2.0, 3.0, NAN])->finalVariance()->getStandardDeviation());

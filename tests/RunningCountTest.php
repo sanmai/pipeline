@@ -94,4 +94,23 @@ final class RunningCountTest extends TestCase
 
         $this->assertSame(34, $pipeline->count());
     }
+
+    public function testRunningCountUninitialized(): void
+    {
+        $pipeline = new Standard();
+
+        $this->assertSame($pipeline, $pipeline->runningCount($count));
+        $this->assertSame(0, $count);
+        $this->assertSame([], $pipeline->toList());
+    }
+
+    public function testRunningCountEmptyArray(): void
+    {
+        $count = 5;
+        $pipeline = take([]);
+
+        $this->assertSame($pipeline, $pipeline->runningCount($count));
+        $this->assertSame(5, $count);
+        $this->assertSame([], $pipeline->toList());
+    }
 }

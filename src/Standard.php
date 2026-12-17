@@ -824,6 +824,10 @@ class Standard implements IteratorAggregate, Countable
     ): self {
         $count ??= 0;
 
+        if ($this->empty()) {
+            return $this;
+        }
+
         $this->cast(static function ($input) use (&$count) {
             ++$count;
 
@@ -1558,6 +1562,10 @@ class Standard implements IteratorAggregate, Countable
         ?callable $castFunc = null
     ): self {
         $variance ??= new Helper\RunningVariance();
+
+        if ($this->empty()) {
+            return $this;
+        }
 
         $this->feedRunningVariance($variance, $castFunc);
 
