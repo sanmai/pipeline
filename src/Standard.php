@@ -1246,10 +1246,15 @@ class Standard implements IteratorAggregate, Countable
 
         foreach (self::drainValues($input) as $value) {
             $weight = $weightFunc($value);
+
+            if ($weight <= 0.0) {
+                continue;
+            }
+
             $sum += $weight;
 
             // probability for this item
-            $probability = $weight / $sum;
+            $probability = $size * $weight / $sum;
 
             // @infection-ignore-all
             if (self::random() <= $probability) {

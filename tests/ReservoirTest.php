@@ -21,6 +21,7 @@ declare(strict_types=1);
 namespace Tests\Pipeline;
 
 use function abs;
+use function array_fill;
 
 use ArrayIterator;
 use IteratorIterator;
@@ -147,12 +148,14 @@ final class ReservoirTest extends TestCase
         };
 
         yield 'a thousand of numbers' => [range(0, 1000), 5, $weightFnInt, [
-            437,
-            1,
-            358,
-            240,
-            197,
+            903,
+            276,
+            330,
+            722,
+            224,
         ]];
+
+        yield 'zero weights' => [['a', 'b', 'c', 'd'], 2, static fn(): float => 0.0, ['a', 'b']];
     }
 
     #[DataProvider('provideWeightedInputs')]
@@ -183,5 +186,27 @@ final class ReservoirTest extends TestCase
         $input = new IteratorIterator(new ArrayIterator($input));
 
         $this->assertSame($expected, take($input)->reservoir($size, $weightFn));
+    }
+
+    public function testWeightedSampleUniformDistribution(): void
+    {
+        $items = range(0, 9);
+        $weightFn = static fn(): float => 1.0;
+
+        $counts = take(range(1, 2000))
+            ->map(static fn() => yield from take($items)->reservoir(5, $weightFn))
+            ->fold(
+                array_fill(0, 10, 0),
+                static function (array $counts, int $value): array {
+                    ++$counts[$value];
+
+                    return $counts;
+                }
+            );
+
+        foreach ($counts as $index => $count) {
+            $this->assertGreaterThan(800, $count, "Uniform weighted sampling under-sampled item {$index}");
+            $this->assertLessThan(1200, $count, "Uniform weighted sampling over-sampled item {$index}");
+        }
     }
 }
