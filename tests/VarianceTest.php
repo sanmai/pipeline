@@ -57,9 +57,9 @@ final class VarianceTest extends TestCase
     {
         $pipeline = new Standard();
 
-        $this->assertSame($pipeline, $pipeline->runningVariance($variance), 'runningVariance() must return the same pipeline instance');
-        $this->assertSame(0, $variance->getCount(), 'Uninitialized pipeline must initialize RunningVariance with zero observations');
-        $this->assertSame([], $pipeline->toList(), 'Uninitialized pipeline must remain empty');
+        $this->assertSame($pipeline, $pipeline->runningVariance($variance));
+        $this->assertSame(0, $variance->getCount());
+        $this->assertSame([], $pipeline->toList());
     }
 
     public function testRunningVarianceEmptyArray(): void
@@ -68,9 +68,9 @@ final class VarianceTest extends TestCase
         $variance->observe(10.0);
         $pipeline = fromArray([]);
 
-        $this->assertSame($pipeline, $pipeline->runningVariance($variance), 'runningVariance() must return the same pipeline instance');
-        $this->assertSame(1, $variance->getCount(), 'Empty pipeline must preserve an existing RunningVariance instance');
-        $this->assertSame([], $pipeline->toList(), 'Empty pipeline must remain empty');
+        $this->assertSame($pipeline, $pipeline->runningVariance($variance));
+        $this->assertSame(1, $variance->getCount());
+        $this->assertSame([], $pipeline->toList());
     }
 
     public function testVarianceNANPassThrough(): void
