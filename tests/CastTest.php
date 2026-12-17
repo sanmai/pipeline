@@ -20,11 +20,13 @@ declare(strict_types=1);
 
 namespace Tests\Pipeline;
 
+use ArgumentCountError;
 use Generator;
 
 use const M_PI;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 use function pi;
@@ -73,24 +75,18 @@ final class CastTest extends TestCase
         })->toList());
     }
 
-    public function testCastSeedValue(): void
+    public static function provideSeedValueCallback(): iterable
     {
-        $pipeline = new Standard();
-
-        $this->assertSame([M_PI], $pipeline->cast(function () {
-            return M_PI;
-        })->toList());
+        yield [static fn() => M_PI];
+        yield [pi(...)];
     }
 
-    public function testCastSeedValueInternalCallable(): void
+    #[DataProvider('provideSeedValueCallback')]
+    public function testCastSeedValue(callable $seed): void
     {
         $pipeline = new Standard();
 
-        $this->assertSame(
-            [M_PI],
-            $pipeline->cast(pi(...))->toList(),
-            'Unprimed cast() must invoke 0-argument internal callable with no arguments'
-        );
+        $this->assertSame([M_PI], $pipeline->cast($seed)->toList());
     }
 
     public function testCastUnpack(): void
