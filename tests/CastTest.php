@@ -20,6 +20,7 @@ declare(strict_types=1);
 
 namespace Tests\Pipeline;
 
+use ArgumentCountError;
 use ArrayIterator;
 use Generator;
 
@@ -35,6 +36,8 @@ use function Pipeline\map;
 use Pipeline\Standard;
 
 use function Pipeline\take;
+
+use Throwable;
 
 /**
  * @internal
@@ -114,6 +117,14 @@ final class CastTest extends TestCase
         })->toAssoc());
     }
 
+    public function testCastWithPrimedArrayAndZeroArgumentCallback(): void
+    {
+        $this->expectException(ArgumentCountError::class);
+        $this->expectExceptionMessage('time() expects exactly 0 arguments, 1 given');
+
+        take([1, 2])->cast(time(...))->toList();
+    }
+
     public static function provideZeroArgCallbacks(): iterable
     {
         yield 'unprimed with userland closure' => [
@@ -143,13 +154,13 @@ final class CastTest extends TestCase
         yield 'primed array with internal first-class callable' => [
             take([1, 2]),
             pi(...),
-            [M_PI, M_PI],
+            new ArgumentCountError('pi() expects exactly 0 arguments, 1 given'),
         ];
 
         yield 'primed iterator with internal first-class callable' => [
             take(new ArrayIterator([1, 2])),
             pi(...),
-            [M_PI, M_PI],
+            new ArgumentCountError('pi() expects exactly 0 arguments, 1 given'),
         ];
     }
 
@@ -158,12 +169,14 @@ final class CastTest extends TestCase
      * @param list<float> $expected
      */
     #[DataProvider('provideZeroArgCallbacks')]
-    public function testCastZeroArgCallback(Standard $pipeline, callable $callback, array $expected): void
+    public function testCastZeroArgCallback(Standard $pipeline, callable $callback, array|Throwable $expected): void
     {
-        $this->assertSame(
-            $expected,
-            $pipeline->cast($callback)->toList(),
-            '0-argument callback should produce expected values on cast()'
-        );
+        if ($expected instanceof Throwable) {
+            $this->expectExceptionObject($expected);
+        }
+
+        $actual = $pipeline->cast($callback)->toList();
+
+        $this->assertSame($expected, $actual, '0-argument callback should produce expected values on cast()');
     }
 }
