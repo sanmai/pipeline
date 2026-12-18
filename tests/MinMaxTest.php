@@ -47,6 +47,13 @@ final class MinMaxTest extends TestCase
     {
         yield [];
         yield [null];
+        yield [0];
+        yield [0, -1];
+        yield [0, -1, -2];
+        yield [0, null];
+        yield [false];
+        yield [''];
+        yield [[]];
         yield [M_E];
         yield [1, 2, 3];
         yield [1, 2, 3, null];

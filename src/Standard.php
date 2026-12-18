@@ -290,7 +290,7 @@ class Standard implements IteratorAggregate, Countable
     /**
      * Chunks the pipeline into arrays with length elements. The last chunk may contain less than length elements.
      *
-     * @param int<1, max> $length The size of each chunk.
+     * @param int $length The size of each chunk. Non-positive lengths produce an empty pipeline.
      * @param bool $preserve_keys When set to true keys will be preserved. Default is false which will reindex the chunk numerically.
      *
      * @phpstan-self-out self<array-key, array<TKey, TValue>>
@@ -300,6 +300,12 @@ class Standard implements IteratorAggregate, Countable
     {
         // No-op: an empty array or null.
         if ($this->empty()) {
+            return $this;
+        }
+
+        if ($length < 1) {
+            $this->pipeline = [];
+
             return $this;
         }
 
@@ -376,6 +382,50 @@ class Standard implements IteratorAggregate, Countable
 
             yield iterator_to_array(self::take($input, $size), $preserve_keys);
             $input->next();
+        }
+    }
+
+    /**
+     * Yields overlapping sliding windows of the given size as lists. Produces nothing when the sequence has fewer than size elements.
+     *
+     * @param int $size The number of elements in each window. Non-positive sizes produce an empty pipeline.
+     *
+     * @phpstan-self-out self<int, list<TValue>>
+     * @return Standard<int, list<TValue>>
+     */
+    public function window(int $size): self
+    {
+        if ($this->empty()) {
+            return $this;
+        }
+
+        if ($size < 1) {
+            $this->pipeline = [];
+
+            return $this;
+        }
+
+        $this->pipeline = self::toWindows($this->pipeline, $size);
+
+        return $this;
+    }
+
+    /**
+     * @psalm-param positive-int $size
+     */
+    private static function toWindows(iterable $input, int $size): Generator
+    {
+        $buffer = [];
+
+        foreach ($input as $value) {
+            $buffer[] = $value;
+
+            if (count($buffer) < $size) {
+                continue;
+            }
+
+            yield $buffer;
+            array_shift($buffer);
         }
     }
 
@@ -551,7 +601,7 @@ class Standard implements IteratorAggregate, Countable
     /**
      * Removes elements unless a callback returns true. Alias for select().
      *
-     * With no callback drops all null and false values (not unlike array_filter does by default).
+     * With no callback drops all falsy values (not unlike array_filter does by default).
      *
      * @see select()
      *
@@ -641,6 +691,37 @@ class Standard implements IteratorAggregate, Countable
     }
 
     /**
+     * Takes elements while the predicate returns true, stopping as soon as the predicate returns false.
+     *
+     * @param callable(TValue): bool $predicate A callback returning boolean value.
+     *
+     * @phpstan-self-out self<TKey, TValue>
+     * @return Standard<TKey, TValue>
+     */
+    public function takeWhile(callable $predicate): self
+    {
+        // No-op: an empty array or null.
+        if ($this->empty()) {
+            return $this;
+        }
+
+        $this->pipeline = self::takeWhileMatches($this->pipeline, $predicate);
+
+        return $this;
+    }
+
+    private static function takeWhileMatches(iterable $previous, callable $predicate): Generator
+    {
+        foreach ($previous as $key => $value) {
+            if (!$predicate($value)) {
+                return;
+            }
+
+            yield $key => $value;
+        }
+    }
+
+    /**
      * Reduces input values to a single value. Defaults to summation. This is a terminal operation.
      *
      * @template T
@@ -661,7 +742,7 @@ class Standard implements IteratorAggregate, Countable
      * @template T
      *
      * @param T $initial Initial value for the $carry.
-     * @param ?callable $func A reducer such as fn($carry, $item), must return updated $carry.
+     * @param null|callable(T, TValue): T $func A reducer such as fn($carry, $item), must return updated $carry.
      *
      * @return T
      */
@@ -971,16 +1052,16 @@ class Standard implements IteratorAggregate, Countable
             return $this;
         }
 
-        if (0 === $length) {
-            // We're not consuming anything assuming total laziness.
-            $this->discard();
+        // Shortcut to array_slice() for actual arrays.
+        if (is_array($this->pipeline)) {
+            $this->pipeline = array_slice($this->pipeline, $offset, $length, true);
 
             return $this;
         }
 
-        // Shortcut to array_slice() for actual arrays.
-        if (is_array($this->pipeline)) {
-            $this->pipeline = array_slice($this->pipeline, $offset, $length, true);
+        if (0 === $length) {
+            // We're not consuming anything assuming total laziness.
+            $this->pipeline = [];
 
             return $this;
         }
@@ -1124,7 +1205,7 @@ class Standard implements IteratorAggregate, Countable
             return [$item];
         });
 
-        foreach (self::toIterators(...$inputs) as $iterator) {
+        foreach (array_map(self::makeNonRewindable(...), $inputs) as $iterator) {
             // MultipleIterator won't work here because it'll stop at first invalid iterator.
             $this->cast(static function (array $current) use ($iterator) {
                 if (!$iterator->valid()) {
@@ -1144,33 +1225,14 @@ class Standard implements IteratorAggregate, Countable
     }
 
     /**
-     * @return Iterator[]
-     */
-    private static function toIterators(iterable ...$inputs): array
-    {
-        return array_map(static function (iterable $input): Iterator {
-            while ($input instanceof IteratorAggregate) {
-                $input = $input->getIterator();
-            }
-
-            if ($input instanceof Iterator) {
-                return $input;
-            }
-
-            // IteratorAggregate and Iterator are out of picture, which leaves... an array.
-
-            /** @var array $input */
-            return new ArrayIterator($input);
-        }, $inputs);
-    }
-
-    /**
      * Performs reservoir sampling with an optional weighting function. Uses the most optimal algorithm.
      *
      * @see https://en.wikipedia.org/wiki/Reservoir_sampling
      *
-     * @param int       $size       The desired sample size.
-     * @param ?callable $weightFunc The optional weighting function.
+     * @param int                                $size       The desired sample size.
+     * @param null|callable(TValue): (int|float) $weightFunc The optional weighting function.
+     *
+     * @return list<TValue>
      */
     public function reservoir(int $size, ?callable $weightFunc = null): array
     {
@@ -1192,7 +1254,10 @@ class Standard implements IteratorAggregate, Countable
             self::reservoirRandom($this->pipeline, $size) :
             self::reservoirWeighted($this->pipeline, $size, $weightFunc);
 
-        return iterator_to_array($result, true);
+        /** @var list<TValue> $sample */
+        $sample = iterator_to_array($result, true);
+
+        return $sample;
     }
 
     private static function drainValues(Generator $input): Generator
@@ -1267,10 +1332,15 @@ class Standard implements IteratorAggregate, Countable
 
         foreach (self::drainValues($input) as $value) {
             $weight = $weightFunc($value);
+
+            if ($weight <= 0.0) {
+                continue;
+            }
+
             $sum += $weight;
 
             // probability for this item
-            $probability = $weight / $sum;
+            $probability = $size * $weight / $sum;
 
             // @infection-ignore-all
             if (self::random() <= $probability) {
@@ -1345,8 +1415,16 @@ class Standard implements IteratorAggregate, Countable
 
         $this->pipeline = self::makeNonRewindable($this->pipeline);
 
-        // Everything is greater than null
         $max = null;
+
+        foreach ($this->pipeline as $max) {
+            break;
+        }
+
+        // Return if there's nothing more to fetch
+        if (!$this->pipeline->valid()) {
+            return $max;
+        }
 
         foreach ($this->pipeline as $value) {
             if ($value > $max) {
@@ -1355,6 +1433,56 @@ class Standard implements IteratorAggregate, Countable
         }
 
         return $max;
+    }
+
+    /**
+     * Checks whether at least one element satisfies the predicate. Short-circuits on the first match. This is a terminal operation.
+     *
+     * Without a callback, checks whether at least one element is truthy (or neither null nor false in strict mode).
+     *
+     * @param null|callable(TValue): bool $func   A callback returning a boolean value.
+     * @param bool                        $strict When true, treats any value other than `null` and `false` as matching.
+     */
+    public function any(?callable $func = null, bool $strict = false): bool
+    {
+        if ($this->empty()) {
+            return false;
+        }
+
+        $predicate = self::resolvePredicate($func, $strict);
+
+        foreach ($this->pipeline as $value) {
+            if ($predicate($value)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Checks whether every element satisfies the predicate. Short-circuits on the first non-match. This is a terminal operation.
+     *
+     * Returns true for an empty pipeline. Without a callback, checks whether every element is truthy (or neither null nor false in strict mode).
+     *
+     * @param null|callable(TValue): bool $func   A callback returning a boolean value.
+     * @param bool                        $strict When true, treats any value other than `null` and `false` as matching.
+     */
+    public function all(?callable $func = null, bool $strict = false): bool
+    {
+        if ($this->empty()) {
+            return true;
+        }
+
+        $predicate = self::resolvePredicate($func, $strict);
+
+        foreach ($this->pipeline as $value) {
+            if (!$predicate($value)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -1396,8 +1524,8 @@ class Standard implements IteratorAggregate, Countable
     /**
      * Extracts only the values from the pipeline, discarding keys.
      *
-     * @phpstan-self-out self<TKey, TValue>
-     * @return Standard<TKey, TValue>
+     * @phpstan-self-out self<int, TValue>
+     * @return Standard<int, TValue>
      */
     public function values()
     {

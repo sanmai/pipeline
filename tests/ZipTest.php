@@ -23,6 +23,7 @@ namespace Tests\Pipeline;
 use function array_map;
 
 use ArrayIterator;
+use LimitIterator;
 
 use function max;
 
@@ -232,5 +233,57 @@ final class ZipTest extends TestCase
         });
 
         $this->assertSame(9, $pipeline->reduce());
+    }
+
+    public function testZipWithFilteredPipeline(): void
+    {
+        $filtered = take(new ArrayIterator([0, 10, 0, 20, 30]))->filter();
+
+        $actual = take([1, 2, 3])
+            ->zip($filtered)
+            ->toList();
+
+        $this->assertSame(
+            [[1, 10], [2, 20], [3, 30]],
+            $actual,
+            'Zip must rewind CallbackFilterIterator inputs before reading'
+        );
+    }
+
+    public function testZipWithLimitIterator(): void
+    {
+        $limited = new LimitIterator(new ArrayIterator([10, 20, 30, 40]), 1, 2);
+
+        $actual = take([1, 2, 3])
+            ->zip($limited)
+            ->toList();
+
+        $this->assertSame(
+            [[1, 20], [2, 30], [3, null]],
+            $actual,
+            'Zip must rewind LimitIterator inputs before reading'
+        );
+    }
+
+    public function testZipWithAlreadyStartedGenerator(): void
+    {
+        $generator = (static function () {
+            yield 10;
+            yield 20;
+            yield 30;
+        })();
+
+        $generator->rewind();
+        $generator->next();
+
+        $actual = take([1, 2])
+            ->zip($generator)
+            ->toList();
+
+        $this->assertSame(
+            [[1, 20], [2, 30]],
+            $actual,
+            'Zip must continue from current position of an already-started generator'
+        );
     }
 }

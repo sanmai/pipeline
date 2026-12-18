@@ -125,7 +125,7 @@ All entry points always return an instance of the pipeline.
 | `cast()`    | Takes a callback that for each input value expected to return another single value. Unlike `map()`, it assumes no special treatment for generators. Provided no callback does nothing. | `array_map`, `Select`                  |
 | `append()` | Appends the contents of an iterable to the end of the pipeline. | `array_merge` |
 | `push()` | Appends the arguments to the end of the pipeline. | `array_push` |
-| `prepend()` | Appends the contents of an iterable to the end of the pipeline. | `array_merge` |
+| `prepend()` | Prepends the contents of an iterable to the beginning of the pipeline. | `array_merge` |
 | `unshift()` | Prepends the pipeline with a list of values. | `array_unshift` |
 | `zip()`  | Takes a number of iterables, transposing them together with the current sequence, if any.  | `array_map(null, ...$array)`, Python's `zip()`, transposition |
 | `reservoir()` | Reservoir sampling with an optional weighting function. |  |
@@ -133,10 +133,12 @@ All entry points always return an instance of the pipeline.
 | `unpack()`  | Unpacks arrays into arguments for a callback. Flattens inputs if no callback provided. |             |
 | `chunk()` | Chunks the pipeline into arrays of specified length. | `array_chunk` |
 | `chunkBy()` | Chunks the pipeline into arrays with variable sizes. Size 0 produces empty arrays. | |
+| `window()` | Yields overlapping sliding windows of a fixed size as lists. | `sliding_window` |
 | `select()`  | Selects elements for which the callback returns true. By default only removes `null` and `false`. Optional `onReject` for side effects.  |  `array_filter`, `filter`, `Where`                |
 | `filter()`  | Alias for `select()` with `strict: false` default. Removes all falsy values like `array_filter`. |  `array_filter`                |
 | `tap()`     | Performs side effects on each element without changing the values in the pipeline. |  |
 | `skipWhile()` | Skips elements while the predicate returns true, and keeps everything after the predicate return false just once. |  |
+| `takeWhile()` | Takes elements while the predicate returns true, stopping at the first element where it returns false. |  |
 | `slice()`  | Extracts a slice from the inputs. Keys are not discarded intentionally. Supports negative values for both arguments. |  `array_slice`                |
 | `peek()`  | Returns the first N items as a pipeline/iterable. Use `prepend()` to restore items if needed. | `array_splice` |
 | `fold()`  | Reduces input values to a single value. Defaults to summation. Requires an initial value. | `array_reduce`, `Aggregate`, `Sum` |
@@ -150,6 +152,8 @@ All entry points always return an instance of the pipeline.
 | `count()`     | Counts values. Eagerly executed.| `array_count` |
 | `first()`   | Returns the first element. | `array_first` |
 | `last()`    | Returns the last element. | `array_last` |
+| `any()`     | Checks whether at least one element satisfies the predicate. Short-circuits on first match. | `array_any` |
+| `all()`     | Checks whether every element satisfies the predicate. Short-circuits on first non-match. | `array_all` |
 | `each()`     | Eagerly iterates over the sequence. | `foreach`, `array_walk` |
 | `stream()` | Ensures subsequent operations use lazy, non-array paths | |
 | `runningCount()` | Counts seen values using a reference argument. | |
@@ -306,6 +310,28 @@ $pipeline->select(
 );
 ```
 
+## `$pipeline->window()`
+
+Yields overlapping sliding windows of a fixed size as lists. Composes cleanly with `unpack()` for pairwise deltas, moving averages, and adjacent-item comparisons. Produces nothing if the sequence has fewer than `size` elements.
+
+```php
+$deltas = \Pipeline\take([10, 13, 19, 20])
+    ->window(2)
+    ->unpack(fn(int $prev, int $curr) => $curr - $prev)
+    ->toList();
+// [3, 6, 1]
+```
+
+## `$pipeline->takeWhile()`
+
+Takes elements while the predicate returns true, stopping as soon as the predicate returns false. Stops consuming the upstream source immediately, making it safe for infinite generators.
+
+```php
+$pipeline = \Pipeline\take([1, 2, 3, 4, 1, 2])
+    ->takeWhile(fn(int $n) => $n < 4);
+// Yields: 1, 2, 3
+```
+
 ## `$pipeline->slice()`
 
 Takes offset and length arguments, functioning in a very similar fashion to how `array_slice` does with `$preserve_keys` set to true.
@@ -329,6 +355,26 @@ $total = $pipeline->reduce(function ($curry, $item) {
 ```
 
 The pipeline has a default callback that sums all values.
+
+## `$pipeline->any()`
+
+Checks whether at least one element satisfies the predicate, short-circuiting as soon as a match is found. Without a callback, checks whether any element is truthy (or neither `null` nor `false` with `strict: true`). Returns `false` for an empty pipeline.
+
+```php
+$hasNegative = \Pipeline\take([1, 2, -3, 4])
+    ->any(fn(int $n) => $n < 0);
+// true
+```
+
+## `$pipeline->all()`
+
+Checks whether every element satisfies the predicate, short-circuiting as soon as an element fails. Without a callback, checks whether every element is truthy (or neither `null` nor `false` with `strict: true`). Returns `true` for an empty pipeline.
+
+```php
+$allPositive = \Pipeline\take([1, 2, 3])
+    ->all(fn(int $n) => $n > 0);
+// true
+```
 
 ## `$pipeline->collect()`
 
